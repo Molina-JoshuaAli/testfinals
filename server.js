@@ -11,16 +11,19 @@ app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/gradesio', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-});
+const connectDB = async () => {
+  try {
+    await mongoose.connect(
+      process.env.MONGODB_URI || 'mongodb://localhost:27017/gradesio'
+    );
+    console.log('Connected to MongoDB');
+  } catch (error) {
+    console.error('connection error:', error.message);
+    process.exit(1); // stop app if DB fails
+  }
+};
 
-const db = mongoose.connection;
-db.on('error', console.error.bind(console, 'connection error:'));
-db.once('open', () => {
-  console.log('Connected to MongoDB');
-});
+connectDB();
 
 // Schemas
 const sectionSchema = new mongoose.Schema({
@@ -149,13 +152,18 @@ app.get('/api/grades/student/:studentId', async (req, res) => {
 
 app.post('/api/grades', async (req, res) => {
   try {
-    let grade = await Grade.findOne({ studentId: req.body.studentId, subject: req.body.subject });
+    let grade = await Grade.findOne({
+      studentId: req.body.studentId,
+      subject: req.body.subject
+    });
+
     if (grade) {
       grade = await Grade.findByIdAndUpdate(grade._id, req.body, { new: true });
     } else {
       grade = new Grade(req.body);
       await grade.save();
     }
+
     res.json(grade);
   } catch (error) {
     res.status(500).json({ error: error.message });
